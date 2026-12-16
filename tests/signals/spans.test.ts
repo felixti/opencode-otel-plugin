@@ -152,7 +152,8 @@ describe("context propagation", () => {
   test("compaction span is child of session span", () => {
     const tracer = trace.getTracer("test")
     const session = startSessionSpan(tracer, "sess_ctx")
-    startCompactionSpan(tracer, "sess_ctx", session.context)
+    const compactionSpan = startCompactionSpan(tracer, "sess_ctx", session.context)
+    compactionSpan.end()
     session.span.end()
 
     const spans = exporter.getFinishedSpans()

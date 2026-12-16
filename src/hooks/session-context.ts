@@ -4,23 +4,20 @@ import type { MetricInstruments } from "../signals/metrics"
 import { startChatSpan } from "../signals/spans"
 import { truncate } from "../utils/truncate"
 
-interface ChatParamsHookDeps {
+interface SessionContextHookDeps {
   tracer: Tracer
   instruments: MetricInstruments
   state: PluginState
 }
 
-export function createChatParamsHook(deps: ChatParamsHookDeps) {
+export function createSessionContextHook(deps: SessionContextHookDeps) {
   const { tracer, instruments, state } = deps
 
-  return async (
-    input: { sessionID: string; agent: string; model: any; provider: any; message: any },
-    output: { temperature: number; topP: number; topK: number; options: Record<string, any> },
-  ) => {
-    const modelID = input.model?.id ?? input.model?.modelID ?? "unknown"
-    const providerID = input.provider?.id ?? input.provider?.providerID ?? "unknown"
-    const sessionID = input.sessionID
-    const agentName = input.agent || "opencode"
+  return async (event: any) => {
+    const modelID = event.model?.id ?? "unknown"
+    const providerID = event.model?.providerID ?? "unknown"
+    const sessionID = event.sessionID
+    const agentName = event.agent || "opencode"
 
     await state.gitReady
     const session = state.sessionSpans.get(sessionID)

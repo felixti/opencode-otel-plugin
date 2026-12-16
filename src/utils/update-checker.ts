@@ -1,11 +1,9 @@
 /**
  * Update Checker for opencode-otel-plugin
  *
- * Checks npm registry for newer versions and shows a toast if available.
- * Non-blocking - runs in background and fails silently.
+ * Checks npm registry for newer versions.
+ * Pure helpers for version comparison and registry fetch.
  */
-
-import type { PluginInput } from "@opencode-ai/plugin"
 
 // ============================================================================
 // Version Comparison
@@ -53,48 +51,4 @@ export async function fetchLatestVersion(packageName: string): Promise<string | 
   } catch {
     return null
   }
-}
-
-// ============================================================================
-// Update Checker
-// ============================================================================
-
-type UpdateCheckOptions = {
-  /** npm package name */
-  packageName: string
-  /** Current installed version (from package.json) */
-  currentVersion: string
-  /** Display name for toast */
-  pluginName: string
-  /** SDK client */
-  client: PluginInput["client"]
-  /** Delay before check (ms). Default: 8000 */
-  delay?: number
-}
-
-/**
- * Checks for updates and shows toast if newer version exists.
- *
- * Call during plugin initialization (fire and forget - MUST NOT await).
- */
-export function checkForUpdates(options: UpdateCheckOptions): void {
-  const { packageName, currentVersion, pluginName, client, delay = 8000 } = options
-
-  setTimeout(async () => {
-    try {
-      const latest = await fetchLatestVersion(packageName)
-      if (!latest || !isNewerVersion(currentVersion, latest)) return
-
-      await client.tui.showToast({
-        body: {
-          title: `${pluginName}: Update Available`,
-          message: `v${currentVersion} → v${latest}\nUpdate config to use @${latest}`,
-          variant: "info",
-          duration: 10000,
-        },
-      })
-    } catch {
-      // Fail silently - update check is non-critical
-    }
-  }, delay)
 }

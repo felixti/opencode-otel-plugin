@@ -1,5 +1,5 @@
-export { checkForUpdates, fetchLatestVersion, isNewerVersion } from "./update-checker"
+export { fetchLatestVersion, isNewerVersion } from "./update-checker"
 export { detectLanguage } from "./language"
-export { getGitAuthor, getRepoUrl, getCurrentBranch, getHostname } from "./git"
 export { truncate } from "./truncate"
-export { classifyVcsOperation, type VcsOperation, type VcsDetectionResult } from "./vcs-detect"
+export { classifyVcsOperation } from "./vcs-detect"
+export { getGitAuthor, getRepoUrl, getCurrentBranch, getHostname } from "./git"

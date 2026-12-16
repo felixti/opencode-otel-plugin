@@ -1,4 +1,3 @@
-import { trace, metrics } from "@opentelemetry/api"
 import { BasicTracerProvider, BatchSpanProcessor } from "@opentelemetry/sdk-trace-base"
 import { MeterProvider, PeriodicExportingMetricReader } from "@opentelemetry/sdk-metrics"
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto"
@@ -8,9 +7,11 @@ import type { Resource } from "@opentelemetry/resources"
 export interface Providers {
   tracerProvider: BasicTracerProvider
   meterProvider: MeterProvider
+  tracer: import("@opentelemetry/api").Tracer
+  meter: import("@opentelemetry/api").Meter
 }
 
-export function initProviders(resource: Resource): Providers {
+export function initProviders(resource: Resource, tracerName: string, meterName: string): Providers {
   const traceExporter = new OTLPTraceExporter()
   const tracerProvider = new BasicTracerProvider({
     resource,
@@ -23,7 +24,6 @@ export function initProviders(resource: Resource): Providers {
       }),
     ],
   })
-  trace.setGlobalTracerProvider(tracerProvider)
 
   const metricExporter = new OTLPMetricExporter()
   const metricReader = new PeriodicExportingMetricReader({
@@ -32,7 +32,11 @@ export function initProviders(resource: Resource): Providers {
     exportTimeoutMillis: 10_000,
   })
   const meterProvider = new MeterProvider({ resource, readers: [metricReader] })
-  metrics.setGlobalMeterProvider(meterProvider)
 
-  return { tracerProvider, meterProvider }
+  return {
+    tracerProvider,
+    meterProvider,
+    tracer: tracerProvider.getTracer(tracerName),
+    meter: meterProvider.getMeter(meterName),
+  }
 }

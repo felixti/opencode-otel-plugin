@@ -16,10 +16,10 @@ interface EventHookDeps {
 export function createEventHook(deps: EventHookDeps) {
   const { tracer, instruments, state, providers } = deps
 
-  return async ({ event }: { event: any }) => {
+  return async (event: any) => {
     switch (event.type) {
       case "session.created": {
-        const sessionID = event.properties.info?.id
+        const sessionID = event.data?.sessionID
         if (!sessionID) break
         await state.gitReady
         const { span, context } = startSessionSpan(tracer, sessionID)
@@ -48,7 +48,8 @@ export function createEventHook(deps: EventHookDeps) {
       }
 
       case "session.idle": {
-        const sessionID = event.properties.sessionID as string
+        const sessionID = event.data?.sessionID
+        if (!sessionID) break
         const session = state.sessionSpans.get(sessionID)
         if (session) {
           session.span.setAttribute("opencode.session.request_count", session.requestCount)
@@ -70,12 +71,13 @@ export function createEventHook(deps: EventHookDeps) {
         break
       }
 
-      case "session.compacted": {
-        const sessionID = event.properties.sessionID as string
+      case "session.compaction.started": {
+        const sessionID = event.data?.sessionID
+        if (!sessionID) break
         await state.gitReady
         const session = state.sessionSpans.get(sessionID)
         if (session) session.lastActivityAt = Date.now()
-        startCompactionSpan(
+        const span = startCompactionSpan(
           tracer,
           sessionID,
           session?.context,
@@ -84,6 +86,25 @@ export function createEventHook(deps: EventHookDeps) {
           state.repoUrl,
           session?.agentName,
         )
+        state.toolSpans.set(`compaction:${sessionID}`, {
+          span,
+          sessionID,
+          createdAt: Date.now(),
+        })
+        break
+      }
+
+      case "session.compaction.ended": {
+        const sessionID = event.data?.sessionID
+        if (!sessionID) break
+        const entry = state.toolSpans.get(`compaction:${sessionID}`)
+        if (entry) {
+          if (event.data?.reason) {
+            entry.span.setAttribute("opencode.compaction.reason", truncate(event.data.reason))
+          }
+          entry.span.end()
+          state.toolSpans.delete(`compaction:${sessionID}`)
+        }
         instruments.compactionCount.add(1, {
           ...(state.gitAuthor ? { "host.user.email": truncate(state.gitAuthor) } : {}),
         })
@@ -91,7 +112,7 @@ export function createEventHook(deps: EventHookDeps) {
       }
 
       case "vcs.branch.updated": {
-        state.currentBranch = event.properties.branch ?? state.currentBranch
+        state.currentBranch = event.data?.branch ?? state.currentBranch
         if (state.currentBranch) {
           for (const session of state.sessionSpans.values()) {
             session.span.setAttribute("vcs.repository.ref.name", truncate(state.currentBranch))

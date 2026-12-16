@@ -73,6 +73,5 @@ export function startCompactionSpan(
       ...(repoUrl ? { "vcs.repository.url.full": truncate(repoUrl) } : {}),
     },
   }, parentContext)
-  span.end()
   return span
 }

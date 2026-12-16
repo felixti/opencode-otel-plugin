@@ -183,26 +183,23 @@ function recordFileChanges(
 export function createToolExecuteHooks(deps: ToolExecuteHookDeps) {
   const { tracer, instruments, state } = deps
 
-  const before = async (
-    input: { tool: string; sessionID: string; callID: string },
-    _output: { args: any },
-  ) => {
+  const before = async (event: any) => {
     // Filtered tools skip span creation but still record metrics
-    if (state.filteredTools.has(input.tool)) {
+    if (state.filteredTools.has(event.tool)) {
       instruments.toolInvocations.add(1, {
-        "gen_ai.tool.name": truncate(input.tool),
+        "gen_ai.tool.name": truncate(event.tool),
         ...(state.gitAuthor ? { "host.user.email": truncate(state.gitAuthor) } : {}),
       })
       return
     }
 
     await state.gitReady
-    const session = state.sessionSpans.get(input.sessionID)
+    const session = state.sessionSpans.get(event.sessionID)
     if (session) session.lastActivityAt = Date.now()
     const span = startToolSpan(tracer, {
-      toolName: input.tool,
-      callID: input.callID,
-      sessionID: input.sessionID,
+      toolName: event.tool,
+      callID: event.id,
+      sessionID: event.sessionID,
       agentName: session?.agentName,
       branch: state.currentBranch,
     }, session?.context)
@@ -211,61 +208,67 @@ export function createToolExecuteHooks(deps: ToolExecuteHookDeps) {
     if (state.gitAuthor) span.setAttribute("host.user.email", truncate(state.gitAuthor))
     if (state.repoUrl) span.setAttribute("vcs.repository.url.full", truncate(state.repoUrl))
 
-    state.toolSpans.set(input.callID, {
+    state.toolSpans.set(event.id, {
       span,
-      sessionID: input.sessionID,
+      sessionID: event.sessionID,
       createdAt: Date.now(),
     })
 
     instruments.toolInvocations.add(1, {
-      "gen_ai.tool.name": truncate(input.tool),
+      "gen_ai.tool.name": truncate(event.tool),
       ...(state.gitAuthor ? { "host.user.email": truncate(state.gitAuthor) } : {}),
     })
   }
 
-  const after = async (
-    input: { tool: string; sessionID: string; callID: string; args?: unknown },
-    output: { title: string; output: string; metadata: unknown },
-  ) => {
-    const entry = state.toolSpans.get(input.callID)
+  const after = async (event: any) => {
+    const entry = state.toolSpans.get(event.id)
     if (entry) {
-      entry.span.setAttribute("gen_ai.tool.output.title", truncate(output.title))
-      if (output.metadata && typeof output.metadata === "object") {
-        const meta = output.metadata as Record<string, unknown>
-        const keyCount = { count: 0 }
-        for (const key in meta) {
-          if (keyCount.count >= 32) break
-          if (Object.prototype.hasOwnProperty.call(meta, key)) {
-            setMetadataAttributes(
-              entry.span,
-              `gen_ai.tool.output.metadata.${key}`,
-              meta[key],
-              0,
-              keyCount,
-            )
+      if (event.status === "error") {
+        const errorType = event.error?.type ?? "UnknownError"
+        entry.span.setAttribute("error.type", truncate(errorType))
+        entry.span.setStatus({ code: 2, message: truncate(errorType) })
+      } else if (event.status === "completed") {
+        const metadata = event.result?.metadata
+        if (metadata && typeof metadata === "object") {
+          const meta = metadata as Record<string, unknown>
+          // Check for a title attribute
+          if (typeof meta.title === "string") {
+            entry.span.setAttribute("gen_ai.tool.output.title", truncate(meta.title))
           }
-        }
-        if (input.tool === "edit" || input.tool === "write" || input.tool === "apply_patch") {
-          const filepath = resolveFilepath(meta)
-          if (filepath) {
-            entry.span.setAttribute("code.language", truncate(detectLanguage(filepath)))
+          const keyCount = { count: 0 }
+          for (const key in meta) {
+            if (keyCount.count >= 32) break
+            if (Object.prototype.hasOwnProperty.call(meta, key)) {
+              setMetadataAttributes(
+                entry.span,
+                `gen_ai.tool.output.metadata.${key}`,
+                meta[key],
+                0,
+                keyCount,
+              )
+            }
           }
-          const totals = recordFileChanges(instruments, input.tool, meta, input.args, state.gitAuthor)
-          if (totals.additions > 0) {
-            entry.span.setAttribute("opencode.file.additions", totals.additions)
-          }
-          if (totals.deletions > 0) {
-            entry.span.setAttribute("opencode.file.deletions", totals.deletions)
+          if (event.tool === "edit" || event.tool === "write" || event.tool === "apply_patch") {
+            const filepath = resolveFilepath(meta)
+            if (filepath) {
+              entry.span.setAttribute("code.language", truncate(detectLanguage(filepath)))
+            }
+            const totals = recordFileChanges(instruments, event.tool, meta, event.input, state.gitAuthor)
+            if (totals.additions > 0) {
+              entry.span.setAttribute("opencode.file.additions", totals.additions)
+            }
+            if (totals.deletions > 0) {
+              entry.span.setAttribute("opencode.file.deletions", totals.deletions)
+            }
           }
         }
       }
       entry.span.end()
-      state.toolSpans.delete(input.callID)
+      state.toolSpans.delete(event.id)
     }
 
-    // VCS metric is independent of span lifecycle — record even if entry was
-    // already cleaned up by session.idle or the before hook never ran.
-    const vcsResult = classifyVcsOperation(input.tool, input.args)
+    // VCS metric is independent of span lifecycle
+    const vcsResult = classifyVcsOperation(event.tool, event.input)
     if (vcsResult) {
       const attrs: Record<string, string> = {
         "opencode.vcs.operation": vcsResult.operation,

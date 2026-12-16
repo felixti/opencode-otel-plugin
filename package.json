@@ -8,8 +8,14 @@
   "files": [
     "dist"
   ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
   "scripts": {
-    "build": "bun build ./src/index.ts --outdir dist --target bun --minify && tsc --emitDeclarationOnly --outDir dist",
+    "build": "bun build ./src/index.ts --outdir dist --target bun --minify --external @opencode/plugin && tsc --emitDeclarationOnly --outDir dist",
     "prepare": "husky",
     "prepublishOnly": "bun run build",
     "test": "bun test",
@@ -39,10 +45,9 @@
     "access": "public",
     "provenance": true
   },
-  "peerDependencies": {
-    "@opencode-ai/plugin": ">=0.1.0"
-  },
   "dependencies": {
+    "@opencode/client": "^2.5.1",
+    "@opencode/plugin": "^2.5.1",
     "@opentelemetry/api": "1.9.1",
     "@opentelemetry/exporter-metrics-otlp-proto": "0.223.0",
     "@opentelemetry/exporter-trace-otlp-proto": "0.223.0",
@@ -53,7 +58,6 @@
   "devDependencies": {
     "@commitlint/cli": "latest",
     "@commitlint/config-conventional": "latest",
-    "@opencode-ai/plugin": "latest",
     "@semantic-release/changelog": "latest",
     "@semantic-release/git": "latest",
     "@types/bun": "latest",

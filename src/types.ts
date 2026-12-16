@@ -40,6 +40,7 @@ export interface PluginState {
   gitAuthor: string | undefined
   repoUrl: string | undefined
   sweepInterval?: ReturnType<typeof setInterval>
+  eventSubscription?: AbortController
   lastFlushTime?: number
   gitReady: Promise<void>
   filteredTools: Set<string> // Tools to exclude from span generation

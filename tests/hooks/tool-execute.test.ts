@@ -79,11 +79,15 @@ async function runToolHook(
   args: Record<string, unknown> = {},
 ) {
   const hooks = createToolExecuteHooks({ tracer, instruments, state })
-  await hooks.before({ tool, sessionID, callID }, { args })
-  await hooks.after(
-    { tool, sessionID, callID, args },
-    { title: `Edited file`, output: "ok", metadata },
-  )
+  await hooks.before({ tool, sessionID, id: callID, input: args } as any)
+  await hooks.after({
+    tool,
+    sessionID,
+    id: callID,
+    input: args,
+    status: "completed",
+    result: { metadata },
+  } as any)
   return exporter.getFinishedSpans()
 }
 
@@ -435,10 +439,14 @@ describe("VCS operations metric", () => {
     state.currentBranch = "main"
     const hooks = createToolExecuteHooks({ tracer, instruments, state })
     // Call after without prior before — simulates session.idle deleting the entry
-    await hooks.after(
-      { tool: "bash", sessionID: "sess_1", callID: "call_gone", args: { command: "git commit -m \"fix\"" } },
-      { title: "Ran command", output: "ok", metadata: null },
-    )
+    await hooks.after({
+      tool: "bash",
+      sessionID: "sess_1",
+      id: "call_gone",
+      input: { command: "git commit -m \"fix\"" },
+      status: "completed",
+      result: {},
+    } as any)
     expect(vcsOperationsSpy.calls).toEqual([
       {
         value: 1,
@@ -466,11 +474,15 @@ describe("span chaining", () => {
     })
 
     const hooks = createToolExecuteHooks({ tracer, instruments, state })
-    await hooks.before({ tool: "bash", sessionID, callID: "call_chain" }, { args: {} })
-    await hooks.after(
-      { tool: "bash", sessionID, callID: "call_chain" },
-      { title: "Ran command", output: "ok", metadata: null },
-    )
+    await hooks.before({ tool: "bash", sessionID, id: "call_chain", input: {} } as any)
+    await hooks.after({
+      tool: "bash",
+      sessionID,
+      id: "call_chain",
+      input: {},
+      status: "completed",
+      result: {},
+    } as any)
     session.span.end()
 
     const spans = exporter.getFinishedSpans()
@@ -482,11 +494,15 @@ describe("span chaining", () => {
 
   test("tool span has no parent when session is absent", async () => {
     const hooks = createToolExecuteHooks({ tracer, instruments, state })
-    await hooks.before({ tool: "bash", sessionID: "sess_missing", callID: "call_orphan" }, { args: {} })
-    await hooks.after(
-      { tool: "bash", sessionID: "sess_missing", callID: "call_orphan" },
-      { title: "Ran command", output: "ok", metadata: null },
-    )
+    await hooks.before({ tool: "bash", sessionID: "sess_missing", id: "call_orphan", input: {} } as any)
+    await hooks.after({
+      tool: "bash",
+      sessionID: "sess_missing",
+      id: "call_orphan",
+      input: {},
+      status: "completed",
+      result: {},
+    } as any)
 
     const spans = exporter.getFinishedSpans()
     const toolSpan = spans.find((s) => s.name === "execute_tool bash")!
@@ -505,16 +521,24 @@ describe("span chaining", () => {
     })
 
     const hooks = createToolExecuteHooks({ tracer, instruments, state })
-    await hooks.before({ tool: "edit", sessionID, callID: "call_a" }, { args: {} })
-    await hooks.after(
-      { tool: "edit", sessionID, callID: "call_a" },
-      { title: "Edited", output: "ok", metadata: { path: "/a.ts" } },
-    )
-    await hooks.before({ tool: "bash", sessionID, callID: "call_b" }, { args: {} })
-    await hooks.after(
-      { tool: "bash", sessionID, callID: "call_b" },
-      { title: "Ran", output: "ok", metadata: null },
-    )
+    await hooks.before({ tool: "edit", sessionID, id: "call_a", input: {} } as any)
+    await hooks.after({
+      tool: "edit",
+      sessionID,
+      id: "call_a",
+      input: {},
+      status: "completed",
+      result: { metadata: { path: "/a.ts" } },
+    } as any)
+    await hooks.before({ tool: "bash", sessionID, id: "call_b", input: {} } as any)
+    await hooks.after({
+      tool: "bash",
+      sessionID,
+      id: "call_b",
+      input: {},
+      status: "completed",
+      result: {},
+    } as any)
     session.span.end()
 
     const spans = exporter.getFinishedSpans()
@@ -531,7 +555,7 @@ describe("tool span filtering", () => {
     state.filteredTools = new Set(["read", "glob"])
     const hooks = createToolExecuteHooks({ tracer, instruments, state })
     const callID = "call_filtered"
-    await hooks.before({ tool: "read", sessionID: "sess_1", callID }, { args: {} })
+    await hooks.before({ tool: "read", sessionID: "sess_1", id: callID, input: {} } as any)
     expect(state.toolSpans.has(callID)).toBe(false)
     const spans = exporter.getFinishedSpans()
     expect(spans.find((s) => s.name === "execute_tool read")).toBeUndefined()
@@ -541,7 +565,7 @@ describe("tool span filtering", () => {
     state.filteredTools = new Set(["read", "glob"])
     const hooks = createToolExecuteHooks({ tracer, instruments, state })
     const callID = "call_allowed"
-    await hooks.before({ tool: "edit", sessionID: "sess_1", callID }, { args: {} })
+    await hooks.before({ tool: "edit", sessionID: "sess_1", id: callID, input: {} } as any)
     expect(state.toolSpans.has(callID)).toBe(true)
   })
 
@@ -560,7 +584,7 @@ describe("tool span filtering", () => {
 
     const hooks = createToolExecuteHooks({ tracer, instruments: filteredInstruments, state })
     const callID = "call_filtered_metric"
-    await hooks.before({ tool: "read", sessionID: "sess_1", callID }, { args: {} })
+    await hooks.before({ tool: "read", sessionID: "sess_1", id: callID, input: {} } as any)
     expect(toolInvocationsSpy.calls).toEqual([
       { value: 1, attributes: { "gen_ai.tool.name": "read" } },
     ])
@@ -570,12 +594,16 @@ describe("tool span filtering", () => {
     state.filteredTools = new Set(["read", "glob"])
     const hooks = createToolExecuteHooks({ tracer, instruments, state })
     const callID = "call_filtered_after"
-    await hooks.before({ tool: "glob", sessionID: "sess_1", callID }, { args: {} })
+    await hooks.before({ tool: "glob", sessionID: "sess_1", id: callID, input: {} } as any)
     expect(state.toolSpans.has(callID)).toBe(false)
-    await hooks.after(
-      { tool: "glob", sessionID: "sess_1", callID, args: {} },
-      { title: "Found files", output: "ok", metadata: { files: ["/a.ts"] } },
-    )
+    await hooks.after({
+      tool: "glob",
+      sessionID: "sess_1",
+      id: callID,
+      input: {},
+      status: "completed",
+      result: { metadata: { files: ["/a.ts"] } },
+    } as any)
     const spans = exporter.getFinishedSpans()
     expect(spans.find((s) => s.name === "execute_tool glob")).toBeUndefined()
   })
