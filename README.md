@@ -218,7 +218,8 @@ Created on `chat.params` hook, ended when the assistant message arrives with tok
 | `enduser.id` | string | Git author email |
 | `vcs.repository.url.full` | string | Git remote URL |
 | `gen_ai.usage.input_tokens` | number | Input tokens consumed (set on completion) |
-| `gen_ai.usage.output_tokens` | number | Output tokens generated (set on completion) |
+| `gen_ai.usage.output_tokens` | number | Output tokens including reasoning when the reported total confirms separate counts |
+| `gen_ai.usage.reasoning.output_tokens` | number | Reasoning tokens reported by OpenCode when positive. |
 | `gen_ai.response.model` | string | Model ID from the response |
 | `gen_ai.response.finish_reasons` | string[] | Finish reasons array (e.g., `["end_turn"]`) |
 | `error.type` | string | Error class name (set only on failure) |

@@ -23,7 +23,14 @@ export function handleMessageUpdated(
   if (!tokens || (tokens.input == null && tokens.output == null)) return
 
   const inputTokens = tokens.input
-  const outputTokens = tokens.output
+  // Older OpenCode versions include reasoning in output. Only add it when
+  // the reported total confirms that the two counts are disjoint.
+  const cached = (tokens.cache?.read ?? 0) + (tokens.cache?.write ?? 0)
+  const separateReasoning =
+    tokens.reasoning > 0 &&
+    "total" in tokens &&
+    tokens.total === inputTokens + cached + tokens.output + tokens.reasoning
+  const outputTokens = separateReasoning ? tokens.output + tokens.reasoning : tokens.output
   const errorType = msg.error?.name
 
   if (inputTokens != null) {
@@ -31,6 +38,9 @@ export function handleMessageUpdated(
   }
   if (outputTokens != null) {
     chatEntry.span.setAttribute("gen_ai.usage.output_tokens", outputTokens)
+  }
+  if (tokens.reasoning > 0) {
+    chatEntry.span.setAttribute("gen_ai.usage.reasoning.output_tokens", tokens.reasoning)
   }
   chatEntry.span.setAttribute("gen_ai.response.model", truncate(chatReq.model))
   if (msg.finish) {
