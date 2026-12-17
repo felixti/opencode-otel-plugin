@@ -9,6 +9,7 @@ export function startSessionSpan(
   const span = tracer.startSpan("invoke_agent opencode", {
     kind: SpanKind.INTERNAL,
     attributes: {
+      "openinference.span.kind": "AGENT",
       "gen_ai.operation.name": truncate("invoke_agent"),
       "gen_ai.agent.name": truncate(agentName),
       "gen_ai.conversation.id": truncate(sessionID),
@@ -26,6 +27,7 @@ export function startChatSpan(
   return tracer.startSpan(`chat ${truncate(opts.model)}`, {
     kind: SpanKind.CLIENT,
     attributes: {
+      "openinference.span.kind": "LLM",
       "gen_ai.operation.name": truncate("chat"),
       "gen_ai.provider.name": truncate(opts.provider),
       "gen_ai.request.model": truncate(opts.model),
@@ -44,6 +46,7 @@ export function startToolSpan(
   return tracer.startSpan(`execute_tool ${truncate(opts.toolName)}`, {
     kind: SpanKind.INTERNAL,
     attributes: {
+      "openinference.span.kind": "TOOL",
       "gen_ai.operation.name": truncate("execute_tool"),
       "gen_ai.tool.name": truncate(opts.toolName),
       "gen_ai.tool.call.id": truncate(opts.callID),
@@ -66,6 +69,7 @@ export function startCompactionSpan(
   const span = tracer.startSpan("session_compaction", {
     kind: SpanKind.INTERNAL,
     attributes: {
+      "openinference.span.kind": "CHAIN",
       "gen_ai.agent.name": truncate(agentName),
       "gen_ai.conversation.id": truncate(sessionID),
       ...(branch ? { "vcs.repository.ref.name": truncate(branch) } : {}),
