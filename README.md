@@ -194,6 +194,7 @@ Created when a session starts, ended on `session.idle`. One per coding session.
 
 | Attribute | Type | Description |
 |---|---|---|
+| `openinference.span.kind` | string | Always `"AGENT"` |
 | `gen_ai.operation.name` | string | Always `"invoke_agent"` |
 | `gen_ai.agent.name` | string | Always `"opencode"` |
 | `gen_ai.conversation.id` | string | OpenCode session ID |
@@ -209,6 +210,7 @@ Created on `chat.params` hook, ended when the assistant message arrives with tok
 
 | Attribute | Type | Description |
 |---|---|---|
+| `openinference.span.kind` | string | Always `"LLM"` |
 | `gen_ai.operation.name` | string | Always `"chat"` |
 | `gen_ai.request.model` | string | Model ID sent in the request (e.g., `claude-sonnet-4-20250514`) |
 | `gen_ai.provider.name` | string | Provider identifier (e.g., `anthropic`, `openai`) |
@@ -229,6 +231,7 @@ Created on `tool.execute.before`, ended on `tool.execute.after`. Includes flatte
 
 | Attribute | Type | Description |
 |---|---|---|
+| `openinference.span.kind` | string | Always `"TOOL"` |
 | `gen_ai.operation.name` | string | Always `"execute_tool"` |
 | `gen_ai.tool.name` | string | Tool name (e.g., `edit`, `write`, `bash`, `glob`) |
 | `gen_ai.tool.call.id` | string | Unique tool call identifier |
@@ -249,6 +252,7 @@ Created as an instant span when OpenCode compacts the conversation context.
 
 | Attribute | Type | Description |
 |---|---|---|
+| `openinference.span.kind` | string | Always `"CHAIN"` — lets OpenInference-compatible backends classify the span |
 | `gen_ai.agent.name` | string | OpenCode agent or subagent name |
 | `gen_ai.conversation.id` | string | OpenCode session ID |
 | `vcs.repository.ref.name` | string | Current git branch |
@@ -382,7 +386,7 @@ This plugin follows [OpenTelemetry GenAI Semantic Conventions](https://opentelem
 git clone https://github.com/felixti/opencode-otel-plugin.git
 cd opencode-otel-plugin
 bun install
-bun test             # 116 tests, 180 assertions
+bun test
 bun run typecheck    # tsc --noEmit
 bun run build        # dist/index.js + dist/index.d.ts
 ```
